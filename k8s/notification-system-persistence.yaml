@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mindledger-notification-data
+  namespace: production
+  labels:
+    app: mindledger
+    component: notification-system
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mindledger-notification-system
+  namespace: production
+  labels:
+    app: mindledger
+    component: notification-system
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: mindledger
+      component: notification-system
+  template:
+    metadata:
+      labels:
+        app: mindledger
+        component: notification-system
+    spec:
+      securityContext:
+        fsGroup: 1001
+      containers:
+      - name: notification-system
+        image: rinafcode/mindledger-notification-system:latest
+        imagePullPolicy: Always
+        ports:
+        - containerPort: 3000
+        resources:
+          requests:
+            cpu: 250m
+            memory: 256Mi
+          limits:
+            cpu: 1000m
+            memory: 512Mi
+        env:
+        - name: NODE_ENV
+          value: "production"
+        - name: PORT
+          value: "3000"
+        - name: NOTIFICATION_STORAGE_PATH
+          value: "/var/lib/mindledger/notifications"
+        volumeMounts:
+        - name: notification-data
+          mountPath: /var/lib/mindledger/notifications
+      volumes:
+      - name: notification-data
+        persistentVolumeClaim:
+          claimName: mindledger-notification-data
